@@ -136,8 +136,9 @@ are ignored. Floors 1 through 10 match the agreed building and catalog.
 
 - [x] Accept and display floors 1 through 10.
 - [x] Match the harness's fire recall to the key-release agreement.
-- [ ] Update the CCR and final integration instructions.
-- [ ] Verify all final changes with the panel and distributed checks.
+- [x] Update the CCR and final integration instructions.
+- [x] Verify all final changes with the panel and distributed checks.
+- [ ] Run the final scenarios with all groups' actual controllers.
 
 ## Verification
 
@@ -179,8 +180,12 @@ java --enable-native-access=javafx.graphics \
 ```
 
 Compile, source checksums, local/distributed checks, and the JavaFX check passed
-on 23 November 2026. See [integration status](command-center/docs/integration-status.md)
-for the screenshot and agreements still needed. Generated `target/` files are
+on 30 November 2026, including floor 6/10 reception, floor 11 rejection, key-dependent
+fire recall, and independent key handling across the router. See
+[integration status](command-center/docs/integration-status.md) for the current
+screenshots and external work still needed, and
+[CCR version 1.1](command-center/docs/Team05_CCR.docx) for the updated requirements.
+Generated `target/` files are
 ignored and are no longer tracked.
 
 ## Upstream limitations and remaining work
