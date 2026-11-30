@@ -139,7 +139,7 @@ public final class SoftwareBusManager implements Manager {
             }
             case Topics.ELEVATOR_COMMAND -> {
                 if (m.payload(1) > 1) return;
-                // Our demo controller reuses this topic for service confirmation.
+                // Agreed cabin feedback uses the same topic as commands; the frame has no sender role.
                 api.setServiceStatus(id, m.flag(1) ? ServiceStatus.IN_SERVICE : ServiceStatus.OUT_OF_SERVICE);
                 received(1, id);
             }

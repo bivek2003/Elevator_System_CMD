@@ -76,8 +76,12 @@ public class DistributedBusCheck {
             checkUnsubscribe(panelPort);
             panel.test.set(true);
             await(() -> panel.fire == FireStatus.ALARM, "fire test across buses");
+            await(() -> panel.floors.get(1) == 1 && panel.floors.get(2) == 1
+                    && panel.floors.get(3) == 1 && panel.floors.get(4) == 1
+                    && panel.door4 == DoorStatus.OPEN, "all four cars are recalled to floor 1");
             panel.reset.set(true);
             await(() -> panel.fire == FireStatus.NORMAL, "fire reset across buses");
+            checkKeyRelease(panelPort, panel);
             panel.out.set(true);
             await(() -> panel.service4 == ServiceStatus.OUT_OF_SERVICE, "Test2 service acknowledgment");
             if (panel.floors.get(4) != 1 || panel.door4 != DoorStatus.OPEN) {
@@ -115,6 +119,29 @@ public class DistributedBusCheck {
     private static boolean routerAttemptFailed(Path log) {
         try { return Files.exists(log) && Files.readString(log).contains("Router link down"); }
         catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private static void checkKeyRelease(int port, PanelState panel) throws Exception {
+        try (Socket passenger = new Socket("localhost", port)) {
+            passenger.setSoTimeout(2000);
+            Protocol.writeMessage(passenger.getOutputStream(), Message.of(Protocol.REGISTER, 0, 0));
+            Message registration = Protocol.readMessage(passenger.getInputStream());
+            if (registration == null || registration.topic() != Protocol.REGISTER || registration.subtopic() == 0) {
+                throw new AssertionError("Passenger registration failed");
+            }
+            Protocol.writeMessage(passenger.getOutputStream(), Message.key(2, true));
+            Protocol.writeMessage(passenger.getOutputStream(), Message.key(4, false));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+            while (System.nanoTime() < deadline) {
+                if (panel.floors.get(4) != 1 || panel.door4 != DoorStatus.OPEN) {
+                    throw new AssertionError("Fire reset or another car's key released elevator 4");
+                }
+                Thread.sleep(50);
+            }
+            System.out.println("PASS: fire reset and Test1's key do not release Test2's elevator 4");
+            Protocol.writeMessage(passenger.getOutputStream(), Message.key(4, true));
+            await(() -> panel.door4 == DoorStatus.CLOSED, "elevator 4 releases after its own key crosses the router");
+        }
     }
 
     private static Process startHarness(String name, int peerPort, Path log) throws Exception {

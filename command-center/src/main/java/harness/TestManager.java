@@ -24,7 +24,7 @@ public class TestManager implements Manager {
         int floor, target, dwell, idle = 2;
         Direction dir = Direction.NONE;
         DoorStatus door = DoorStatus.CLOSED;
-        boolean obstruction, overload, inService = true;
+        boolean obstruction, overload, inService = true, fireRecall;
 
         Car(int id, int floor) { this.id = id; this.floor = floor; this.target = floor; }
     }
@@ -80,16 +80,20 @@ public class TestManager implements Manager {
         if (exec != null) exec.shutdownNow();
     }
 
-    /** Fire test: elevators behave as in fire mode (go to the bottom floor, doors open) until reset. */
-    private void onFireTest() {
-        fire = FireStatus.TEST;
+    /** The shared fire flag covers both an alarm and a test. Each car stays recalled until its key is turned. */
+    private void onFireAlert() {
+        fire = FireStatus.ALARM;
         api.setFireStatus(fire);
-        for (Car c : cars) recall(c);
+        for (Car c : cars) {
+            c.fireRecall = true;
+            recall(c);
+        }
     }
 
     private void onFireReset() {
         fire = FireStatus.NORMAL;
         api.setFireStatus(fire);
+        // Reset clears the global signal, but does not release any car's recall.
     }
 
     /**
@@ -128,11 +132,12 @@ public class TestManager implements Manager {
 
     private synchronized void tick() {
         try {
-            if (api.fireTest()) onFireTest();
+            if (api.fireTest()) onFireAlert();
             if (api.fireReset()) onFireReset();
             for (Car c : cars) {
                 if (api.takeOutOfService(c.id)) onServiceCommand(c.id, ServiceStatus.OUT_OF_SERVICE);
                 if (api.returnToService(c.id)) onServiceCommand(c.id, ServiceStatus.IN_SERVICE);
+                if (api.keyTurned(c.id)) c.fireRecall = false;
             }
             for (Car c : cars) step(c);
         } catch (RuntimeException e) {
@@ -140,7 +145,7 @@ public class TestManager implements Manager {
         }
     }
 
-    private boolean held(Car c) { return !c.inService || fire != FireStatus.NORMAL; }
+    private boolean held(Car c) { return !c.inService || c.fireRecall; }
 
     private void step(Car c) {
         if (simulateFaults) randomFaults(c, !held(c));

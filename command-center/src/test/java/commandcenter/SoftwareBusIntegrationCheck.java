@@ -63,6 +63,7 @@ public final class SoftwareBusIntegrationCheck {
             check(register(device) == id, "repeated registration keeps the connection ID");
             send(device, Message.of(Protocol.SUBSCRIBE, Topics.FIRE, Topics.ALL));
             send(device, Message.of(Protocol.SUBSCRIBE, Topics.ELEVATOR_COMMAND, 2));
+            send(device, Message.of(Protocol.SUBSCRIBE, Topics.KEY, 2));
             check(get(device, Topics.FIRE, Topics.ALL).topic() == Protocol.NO_MESSAGE, "empty subscription");
             SoftwareBusManager manager = new SoftwareBusManager("localhost", port);
             Api api = new Api();
@@ -73,6 +74,8 @@ public final class SoftwareBusIntegrationCheck {
                 check(api.fire == null, "publishing does not fabricate a status echo");
                 api.reset.set(true);
                 expect(device, Message.fire(false));
+                check(api.fire == null, "fire reset waits for reported status");
+                check(get(device, Topics.KEY, 2).topic() == Protocol.NO_MESSAGE, "fire reset does not turn a passenger key");
                 api.out.set(true);
                 expect(device, Message.elevatorCommand(2, false));
                 check(api.service == null, "service waits for controller confirmation");
@@ -239,7 +242,10 @@ public final class SoftwareBusIntegrationCheck {
         Api api = new Api();
         api.test.set(false);
         SoftwareBusManager manager = new SoftwareBusManager("localhost", port);
-        try (BusTestController controller = new BusTestController("localhost", port)) {
+        try (Socket keySource = connect(port);
+             BusTestController controller = new BusTestController("localhost", port)) {
+            keySource.setSoTimeout(2000);
+            register(keySource);
             manager.start(api);
             controller.start();
             try {
@@ -251,15 +257,37 @@ public final class SoftwareBusIntegrationCheck {
                         && api.direction == Direction.NONE, "fire recall parks car at floor 1", 20);
                 api.reset.set(true);
                 await(() -> api.fire == FireStatus.NORMAL, "fire reset round trip through bus");
+                send(keySource, Message.key(2, false));
+                send(keySource, Message.key(1, true));
+                send(keySource, Message.ofPayload(Topics.KEY, 0, 1));
+                send(keySource, Message.ofPayload(Topics.KEY, 2, 2));
+                keepParked(api, 6, "reset, a removed key, invalid keys, and another car's key do not release car 2");
+                send(keySource, Message.key(2, true));
+                await(() -> api.door == DoorStatus.CLOSED, "car 2 closes its doors after its own key is turned");
+                check(api.fire == FireStatus.NORMAL && api.service == ServiceStatus.IN_SERVICE,
+                        "key release does not change global fire or service status");
                 api.out.set(true);
                 awaitFor(() -> api.service == ServiceStatus.OUT_OF_SERVICE,
                         "out-of-service confirmed by simulated controller", 20);
                 check(api.floor == 1 && api.door == DoorStatus.OPEN, "service confirmation follows recall");
+                send(keySource, Message.key(2, true));
+                keepParked(api, 2, "a key does not return an out-of-service car to service");
+                check(api.service == ServiceStatus.OUT_OF_SERVICE, "out-of-service confirmation is retained");
                 api.back.set(true);
                 await(() -> api.service == ServiceStatus.IN_SERVICE, "return-to-service round trip");
                 check(!api.test.get() && !api.reset.get() && !api.out.get() && !api.back.get(),
                         "all operator flags consumed");
             } finally { manager.stop(); }
+        }
+    }
+
+    private static void keepParked(Api api, int seconds, String description) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        while (System.nanoTime() < deadline) {
+            check(api.floor == 1 && api.door == DoorStatus.OPEN && api.direction == Direction.NONE,
+                    description);
+            check(api.cabinFresh && api.doorFresh && api.serviceFresh, "parked telemetry stays fresh");
+            Thread.sleep(50);
         }
     }
 

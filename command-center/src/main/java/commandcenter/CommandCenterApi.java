@@ -34,4 +34,7 @@ public interface CommandCenterApi {
     boolean fireTest();
     boolean takeOutOfService(int elevatorId);
     boolean returnToService(int elevatorId);
+
+    // Passenger key events are used by the harness, not by an operator button.
+    default boolean keyTurned(int elevatorId) { return false; }
 }

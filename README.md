@@ -135,7 +135,7 @@ are ignored. Floors 1 through 10 match the agreed building and catalog.
 ## Final integration changes
 
 - [x] Accept and display floors 1 through 10.
-- [ ] Match the harness's fire recall to the key-release agreement.
+- [x] Match the harness's fire recall to the key-release agreement.
 - [ ] Update the CCR and final integration instructions.
 - [ ] Verify all final changes with the panel and distributed checks.
 
@@ -197,25 +197,33 @@ their subscriptions. These upstream behaviors are preserved.
 Message layouts follow the Team 3 Software Bus Message Catalog (08 Nov 2026), via
 `Utilities.Message` and `Utilities.Topics` from Team 3's repo: byte 0 is the topic,
 byte 1 the subtopic (elevator 1-4, or 0 for building-wide), and catalog "payload
-byte n" is read with `payload(n)`. The Command Center publishes FIRE (1 = test fire,
+byte n" is read with `payload(n)`. The Command Center publishes FIRE (1 = alert or test,
 0 = reset) and ELEVATOR_COMMAND (1 = in service, 0 = out of service), and consumes
 FIRE, ELEVATOR_COMMAND, CABIN_STATUS (floor, direction) and DOOR_STATUS (open/closed,
 obstruction, overweight). Build catalog messages with the named `Message`
-builders. Use `Message.of(...)` only for bus commands. The catalog has
-a single fire value, so an incoming FIRE = 1 is shown as ALARM; confirm the
-global fire-status authority with the other teams.
-The simulator currently handles alarm input as a fire test; a distinct alarm
-scenario remains pending. The panel can display separate test and alarm statuses.
-Record final integration results and update the CCR with the screenshot and
-architecture.
+builders. Use `Message.of(...)` only for bus commands. The catalog has one active
+fire value for both an alarm and a test, so incoming FIRE = 1 is displayed as
+`Fire: Active`. The panel does not guess which caused the signal. Fire Reset sends
+FIRE = 0 and follows reported fire status; it does not release the cars itself.
+Each harness car remains at floor 1 with its doors open until its own passenger
+KEY message has payload 1 = 1. KEY = 0, invalid keys, and another car's key do not
+release it. A key does not return an out-of-service car to service.
 
-The catalog defines ELEVATOR_COMMAND as an outgoing command, with no separate
-service-status confirmation. Our test controller republishes that topic as
-confirmation and periodic service status. This is a demo convention requiring
-agreement with the actual controller teams. Another operator's command cannot
-be distinguished from a controller confirmation by this wire format. Do not
-claim final hardware integration until service feedback and fire semantics are
-agreed and tested across the real machines.
+The agreed main-branch catalog uses ELEVATOR_COMMAND for both the operator request
+and the cabin controller's confirmation and periodic service status. An
+out-of-service confirmation must follow arrival at floor 1 with the doors open.
+Team 5's harness follows this agreement. There is no SERVICE_STATUS topic in the
+pinned catalog. The frame has no sender role, so another operator's command can
+look like confirmation. Keep the cabin controller as the confirmed-state
+authority and record this limitation during integration.
+
+The Control Center owns scheduling. The cabin group owns movement, closing the
+doors and waiting for fully closed before travel, opening after arrival, fire
+recall, and service confirmation. The door group publishes DOOR_STATUS, including
+the overweight flag. The passenger group publishes hall/cabin calls and keys.
+Team 5 displays their status and sends operator requests; it does not add a
+dispatcher or motor/door overrides. The actual cabin/door implementation and
+testing across the groups' machines remain separate integration work.
 
 Upstream source, integration guide, pinned revision, and original license are
 recorded in `third-party/software-bus/README.md`. The upstream project is

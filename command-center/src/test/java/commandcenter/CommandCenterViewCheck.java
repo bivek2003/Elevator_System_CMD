@@ -39,6 +39,7 @@ public class CommandCenterViewCheck extends Application {
                     view.setServiceStatus(id, id == 3 ? ServiceStatus.OUT_OF_SERVICE : ServiceStatus.IN_SERVICE);
                 }
                 view.setFireStatus(FireStatus.ALARM);
+                check(text(root, 3, 0).equals("Fire: Active"), "shared fire flag does not claim alarm or test separately");
                 check(text(root, 3, 4).equals("10"), "floor 10 fits the fourth elevator display");
                 check(text(root, 0, 8).equals("Door: Transition"), "transition is displayed");
                 Path output = Path.of(getParameters().getRaw().isEmpty() ? "docs" : getParameters().getRaw().get(0));
@@ -73,7 +74,7 @@ public class CommandCenterViewCheck extends Application {
                 check(text(root, 0, 4).equals("–") && text(root, 0, 8).equals("Door: Stale"),
                         "stale floor and door are not shown as current");
                 check(service.isDisabled(), "stale service cannot be operated");
-                check(text(root, 3, 0).equals("Fire: ALARM (stale)"), "stale alarm remains visible");
+                check(text(root, 3, 0).equals("Fire: Active (stale)"), "stale alarm remains visible");
                 capture(root, output.resolve("command-center-stale.png"));
                 Button delayedService = button(root, 1, 2);
                 delayedService.fire();

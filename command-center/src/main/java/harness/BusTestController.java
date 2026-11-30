@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java test device: TestManager talks to this adapter, never directly to the view. */
 public final class BusTestController implements CommandCenterApi, AutoCloseable {
+    private static final int[] COMMAND_TOPICS = {Topics.FIRE, Topics.ELEVATOR_COMMAND, Topics.KEY};
     private record Key(int topic, int elevator) { }
     private final String host;
     private final int port;
@@ -30,7 +31,7 @@ public final class BusTestController implements CommandCenterApi, AutoCloseable 
     private final Set<Integer> elevatorIds;
     private final boolean fireStatusOwner;
     private final AtomicBoolean test = new AtomicBoolean(), reset = new AtomicBoolean();
-    private final AtomicBoolean[] out = flags(), back = flags();
+    private final AtomicBoolean[] out = flags(), back = flags(), keys = flags();
     private final Map<Key, Message> statuses = new ConcurrentHashMap<>();
     private volatile Socket socket;
     private volatile boolean stopped;
@@ -77,7 +78,7 @@ public final class BusTestController implements CommandCenterApi, AutoCloseable 
         if (registration == null || registration.topic() != Protocol.REGISTER || registration.subtopic() == 0) {
             throw new IOException("Bus registration failed");
         }
-        for (int topic : new int[] {Topics.FIRE, Topics.ELEVATOR_COMMAND}) {
+        for (int topic : COMMAND_TOPICS) {
             send(Message.of(Protocol.SUBSCRIBE, topic, Topics.ALL));
         }
         nextSnapshot = 0;
@@ -89,7 +90,7 @@ public final class BusTestController implements CommandCenterApi, AutoCloseable 
         try {
             if (socket == null) connect();
             if (stopped) return;
-            for (int topic : new int[] {Topics.FIRE, Topics.ELEVATOR_COMMAND}) {
+            for (int topic : COMMAND_TOPICS) {
                 for (int n = 0; n < 32; n++) {
                     send(Message.of(Protocol.GET, topic, Topics.ALL));
                     Message m = Protocol.readMessage(socket.getInputStream());
@@ -121,6 +122,10 @@ public final class BusTestController implements CommandCenterApi, AutoCloseable 
             if (!elevatorIds.contains(id)) return;
             if (m.flag(1)) back[id - 1].set(true);
             else out[id - 1].set(true);
+        } else if (m.topic() == Topics.KEY) {
+            int id = m.subtopic();
+            if (!elevatorIds.contains(id) || !m.flag(1)) return;
+            keys[id - 1].set(true);
         } else return;
         System.out.println("Java test controller received command " + m);
     }
@@ -146,6 +151,7 @@ public final class BusTestController implements CommandCenterApi, AutoCloseable 
     @Override public boolean fireReset() { return reset.getAndSet(false); }
     @Override public boolean takeOutOfService(int id) { return out[id - 1].getAndSet(false); }
     @Override public boolean returnToService(int id) { return back[id - 1].getAndSet(false); }
+    @Override public boolean keyTurned(int id) { return keys[id - 1].getAndSet(false); }
     @Override public void setCurrentFloor(int id, int value) {
         checkOwned(id);
         floor[id] = value;
