@@ -31,7 +31,7 @@ public class CommandCenterViewCheck extends Application {
                 check(text(root, 3, 0).equals("Fire: Unknown"), "initial fire is unknown");
                 check(button(root, 0, 2).isDisabled(), "service is disabled until status arrives");
                 for (int id = 1; id <= CommandCenterApi.ELEVATORS; id++) {
-                    view.setCurrentFloor(id, id);
+                    view.setCurrentFloor(id, id == 4 ? 10 : id);
                     view.setDirection(id, id == 4 ? Direction.DOWN : Direction.NONE);
                     view.setDoorStatus(id, id == 1 ? DoorStatus.TRANSITION : id == 2 ? DoorStatus.OPEN : DoorStatus.CLOSED);
                     view.setObstruction(id, id == 2);
@@ -39,6 +39,7 @@ public class CommandCenterViewCheck extends Application {
                     view.setServiceStatus(id, id == 3 ? ServiceStatus.OUT_OF_SERVICE : ServiceStatus.IN_SERVICE);
                 }
                 view.setFireStatus(FireStatus.ALARM);
+                check(text(root, 3, 4).equals("10"), "floor 10 fits the fourth elevator display");
                 check(text(root, 0, 8).equals("Door: Transition"), "transition is displayed");
                 Path output = Path.of(getParameters().getRaw().isEmpty() ? "docs" : getParameters().getRaw().get(0));
                 Files.createDirectories(output);

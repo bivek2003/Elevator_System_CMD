@@ -51,7 +51,7 @@ public class TestManager implements Manager {
         }
         this.simulateFaults = simulateFaults;
         this.cars = new Car[elevatorIds.size()];
-        int[] startFloors = {3, 1, 5, 2};
+        int[] startFloors = {3, 1, 10, 6};
         int index = 0;
         for (int id = 1; id <= CommandCenterApi.ELEVATORS; id++) {
             if (elevatorIds.contains(id)) cars[index++] = new Car(id, startFloors[id - 1]);

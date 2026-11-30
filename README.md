@@ -1,6 +1,6 @@
 # Team 5 Command Center
 
-A JavaFX panel monitors four elevators serving five floors. Test 1 and Test 2 are
+A JavaFX panel monitors four elevators serving ten floors. Test 1 and Test 2 are
 separate programs that supply simulated elevator status through Team 3's original
 Software Bus. All copied upstream Java files are unchanged.
 The pinned bus revision is `44402531af830541001fc74b478beeeb62c95def`.
@@ -130,8 +130,14 @@ connection. The panel starts with unknown status and disables service controls
 until fresh service status arrives. Stale floor displays show a dash; stale
 door and warning labels say Stale. An active fire alarm remains visible with a
 stale label. Neither door limit means Transition; contradictory door limits
-are ignored. The building still has five floors, even though the catalog
-allows floor numbers up to ten.
+are ignored. Floors 1 through 10 match the agreed building and catalog.
+
+## Final integration changes
+
+- [x] Accept and display floors 1 through 10.
+- [ ] Match the harness's fire recall to the key-release agreement.
+- [ ] Update the CCR and final integration instructions.
+- [ ] Verify all final changes with the panel and distributed checks.
 
 ## Verification
 

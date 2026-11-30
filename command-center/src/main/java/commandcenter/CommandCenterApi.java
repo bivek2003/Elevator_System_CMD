@@ -7,7 +7,7 @@ package commandcenter;
  */
 public interface CommandCenterApi {
     int ELEVATORS = 4;
-    int FLOORS = 5;
+    int FLOORS = 10;
 
     void setCurrentFloor(int elevatorId, int floor);
     void setDirection(int elevatorId, Direction direction);

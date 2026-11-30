@@ -103,17 +103,21 @@ public final class SoftwareBusIntegrationCheck {
                 send(device, Message.fire(false));
                 await(() -> api.service == ServiceStatus.IN_SERVICE && api.fire == FireStatus.NORMAL,
                         "service and reset statuses");
+                send(device, Message.cabinStatus(2, true, 6, Message.DIR_IDLE));
+                await(() -> api.floor == 6 && api.direction == Direction.NONE, "floor 6 is accepted");
+                send(device, Message.cabinStatus(2, true, 10, Message.DIR_IDLE));
+                await(() -> api.floor == 10 && api.direction == Direction.NONE, "floor 10 is accepted");
                 // Out-of-range telemetry is rejected by the builders and ignored by the manager.
                 boolean rejected = false;
                 try { Message.cabinStatus(2, false, 11, Message.DIR_UP); }
                 catch (IllegalArgumentException expected) { rejected = true; }
                 check(rejected, "builder rejects floor 11");
                 send(device, Message.ofPayload(Topics.CABIN_STATUS, 2, 0, 99, 7));
-                send(device, Message.cabinStatus(2, true, 6, Message.DIR_IDLE));
+                send(device, Message.ofPayload(Topics.CABIN_STATUS, 2, 1, 11, Message.DIR_IDLE));
                 send(device, Message.ofPayload(Topics.FIRE, Topics.NONE, 2));
                 send(device, Message.ofPayload(Topics.ELEVATOR_COMMAND, 2, 2));
                 Thread.sleep(500);
-                check(api.floor == 4 && api.direction == Direction.UP, "invalid telemetry ignored");
+                check(api.floor == 10 && api.direction == Direction.NONE, "invalid telemetry ignored");
                 check(api.fire == FireStatus.NORMAL && api.service == ServiceStatus.IN_SERVICE,
                         "invalid fire and service flags ignored");
                 check(get(device, Topics.FIRE, Topics.ALL).topic() == Protocol.NO_MESSAGE, "no repeated fire commands");
@@ -137,7 +141,7 @@ public final class SoftwareBusIntegrationCheck {
             check(get(receiver, Topics.CABIN_STATUS, Topics.ALL).topic() == Protocol.NO_MESSAGE,
                     "wildcard subscription starts empty");
             Message first = Message.cabinStatus(1, true, 1, Message.DIR_IDLE);
-            Message last = Message.cabinStatus(4, false, 5, Message.DIR_DOWN);
+            Message last = Message.cabinStatus(4, false, 10, Message.DIR_DOWN);
             send(sender, first);
             send(sender, last);
             // A GET on the publishing socket is a barrier: both sends have been processed.
