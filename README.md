@@ -1,5 +1,12 @@
 # Team 5 Command Center
 
+The [integrated elevator system](elevator-system/README.md) runs all five
+teams' components in one window. From the repository root, run
+`bash elevator-system/run.sh`.
+
+The rest of this README describes the standalone Team 5 panel and its
+Test 1 and Test 2 simulators in `command-center/`.
+
 A JavaFX panel monitors four elevators serving ten floors. Test 1 and Test 2 are
 separate programs that supply simulated elevator status through Team 3's original
 Software Bus. All copied upstream Java files are unchanged.
