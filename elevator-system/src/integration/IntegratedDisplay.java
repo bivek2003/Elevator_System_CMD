@@ -138,7 +138,7 @@ public final class IntegratedDisplay {
     // ---- parts of the window ---------------------------------------------------------
 
     private Node header() {
-        Label title = new Label("Elevator system — Teams 1–5 on the Software Bus");
+        Label title = new Label("");
         title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
         Label speedLabel = new Label("Simulation speed: 1.0x");
         Slider speed = new Slider(0.5, 8, 1);
