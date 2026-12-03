@@ -10,12 +10,16 @@ import javafx.animation.AnimationTimer;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
@@ -35,23 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one demo window. It only places each team's own JavaFX widgets; every widget still
- * gets its data the way it always did (the shafts from Team 4's cars, the panels and the
- * Command Center from the bus).
- *
- * <pre>
- *  +----------+-------------+-------------+-------------+-------------+
- *  | Hallway  | Elevator 1  | Elevator 2  | Elevator 3  | Elevator 4  |   Team 4 shaft (follows the cab,
- *  | floor    |  shaft      |  shaft      |  shaft      |  shaft      |   doors open and close)
- *  | picker + |             |             |             |             |
- *  | Team 2   |  car panel  |  car panel  |  car panel  |  car panel  |   Team 2 panel inside the cab
- *  | hall     |             |             |             |             |
- *  | panel    |             |             |             |             |
- *  +----------+-------------+-------------+-------------+-------------+
- *  |                    Team 5 Command Center                          |
- *  +-------------------------------------------------------------------+
- * </pre>
- * The whole layout is scaled to fit the window, so it works on any screen size.
+ * Places the existing team views in separate windows for the same simulation.
  *
  * TODO(shaftview-doors): Team 4's ShaftView does not move the door leaves drawn in Shaft.fxml, so
  *   this window finds them by their fx:id ("doorLeft", "doorRight", "doorOpening") and moves them
@@ -62,13 +50,14 @@ public final class IntegratedDisplay {
     private static final double COLUMN_WIDTH = 270;
     private static final double SHAFT_VIEW_HEIGHT = 330;
     private static final double SHAFT_SCALE = 0.62;      // Team 4 draws 20 px per foot; this shows about 2 floors
-    private static final double CAR_PANEL_SCALE = 0.72;
-    private static final double HALL_PANEL_SCALE = 0.8;
-    private static final double COMMAND_CENTER_SCALE = 0.72;
 
     private final ElevatorSystem elevators;
     private final PassengerPanels panels;
     private final Parent commandCenter;
+    private final List<Stage> auxiliaryWindows = new ArrayList<>();
+    private final AnimationTimer animation = new AnimationTimer() {
+        @Override public void handle(long now) { redraw(now); }
+    };
 
     private final List<ShaftView> shafts = new ArrayList<>();
     private final List<DoorLeaves> doorLeaves = new ArrayList<>();
@@ -76,8 +65,6 @@ public final class IntegratedDisplay {
     private final Label[] floorCalls = new Label[PassengerPanels.FLOORS + 1];
     private final Button[] floorButtons = new Button[PassengerPanels.FLOORS + 1];
     private final StackPane hallPanelHolder = new StackPane();
-    private final Node[] hallPanels = new Node[PassengerPanels.FLOORS + 1];   // each floor's panel, scaled once
-    private int shownFloor = 1;
 
     public IntegratedDisplay(ElevatorSystem elevators, PassengerPanels panels, Parent commandCenter) {
         this.elevators = elevators;
@@ -85,61 +72,100 @@ public final class IntegratedDisplay {
         this.commandCenter = commandCenter;
     }
 
-    /** Builds the window on the given stage and starts redrawing it. Call on the JavaFX thread. */
-    public void show(Stage stage) throws IOException {
+    /** Opens the four windows and starts redrawing the shafts and hall call lights. */
+    public void show(Stage primaryStage) throws IOException {
         HBox cars = new HBox(10);
+        HBox cabinButtons = new HBox(12);
+        cabinButtons.setAlignment(Pos.CENTER);
         List<CabinView> views = elevators.views();
         for (int i = 0; i < views.size(); i++) {
-            cars.getChildren().add(carColumn(i + 1, views.get(i)));
+            int car = i + 1;
+            cars.getChildren().add(carColumn(car, views.get(i)));
+            cabinButtons.getChildren().add(panels.carPanel(car).getGui());
         }
+        VBox motion = new VBox(8, header(), cars);
 
-        HBox middle = new HBox(16, hallwayColumn(), cars);
-        Node cc = scaled(commandCenter, COMMAND_CENTER_SCALE);
-        HBox ccRow = new HBox(cc);
-        ccRow.setAlignment(Pos.CENTER);
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        double left = screen.getMinX() + 8;
+        double top = screen.getMinY() + 8;
+        double width = screen.getWidth() - 24;
+        double height = screen.getHeight() - 24;
+        double wide = width * 0.61;
+        double upper = height * 0.5;
+        double right = left + wide + 8;
+        double lower = top + upper + 8;
 
-        BorderPane content = new BorderPane();
-        content.setTop(header());
-        content.setCenter(middle);
-        content.setBottom(ccRow);
-        BorderPane.setMargin(middle, new Insets(8, 0, 8, 0));
-        content.setPadding(new Insets(12));
-        content.setStyle("-fx-background-color: #ececec;");
+        openWindow("Elevators and Doors", fit(motion), left, top, wide, upper);
+        openWindow("Cabin Buttons", fit(cabinButtons), right, top, width - wide, upper);
+        Region hallway = hallway();
+        showFloor(1);
+        openWindow("Hallway Floor Panel", fit(hallway), right, lower, width - wide, height - upper);
 
-        // Scale the whole layout to fit the window, keeping its proportions.
+        Menu windows = new Menu("Windows");
+        for (Stage window : auxiliaryWindows) {
+            MenuItem item = new MenuItem(window.getTitle());
+            item.setOnAction(event -> {
+                window.setIconified(false);
+                window.show();
+                window.toFront();
+            });
+            windows.getItems().add(item);
+        }
+        BorderPane controls = new BorderPane(fit(commandCenter));
+        controls.setTop(new MenuBar(windows));
+        showStage(primaryStage, "Command Center", controls, left, lower, wide, height - upper);
+        animation.start();
+    }
+
+    private void openWindow(String title, Parent root, double x, double y, double width, double height) {
+        Stage window = new Stage();
+        auxiliaryWindows.add(window);
+        showStage(window, title, root, x, y, width, height);
+    }
+
+    private static void showStage(Stage stage, String title, Parent root,
+                                  double x, double y, double width, double height) {
+        stage.setTitle(title);
+        stage.setScene(new Scene(root));
+        stage.setX(x);
+        stage.setY(y);
+        stage.setWidth(width);
+        stage.setHeight(height);
+        stage.show();
+    }
+
+    /** Fit the original panel inside its window without changing the panel itself. */
+    private static StackPane fit(Parent content) {
         Group fitted = new Group(content);
         StackPane root = new StackPane(fitted);
         root.setStyle("-fx-background-color: #ececec;");
-        Scale fit = new Scale(1, 1, 0, 0);
-        content.getTransforms().add(fit);
+        root.setPadding(new Insets(8));
+        root.setMinSize(0, 0);
+        Scale scale = new Scale(1, 1, 0, 0);
+        content.getTransforms().add(scale);
         Runnable refit = () -> {
             double w = content.getLayoutBounds().getWidth(), h = content.getLayoutBounds().getHeight();
-            if (w <= 0 || h <= 0) return;
-            double s = Math.min(root.getWidth() / w, root.getHeight() / h);
-            fit.setX(s);
-            fit.setY(s);
+            double availableWidth = root.getWidth() - 16, availableHeight = root.getHeight() - 16;
+            if (w <= 0 || h <= 0 || availableWidth <= 0 || availableHeight <= 0) return;
+            double s = Math.min(1, Math.min(availableWidth / w, availableHeight / h));
+            scale.setX(s);
+            scale.setY(s);
         };
         root.widthProperty().addListener((o, a, b) -> refit.run());
         root.heightProperty().addListener((o, a, b) -> refit.run());
         content.layoutBoundsProperty().addListener((o, a, b) -> refit.run());
+        return root;
+    }
 
-        var screen = Screen.getPrimary().getVisualBounds();
-        Scene scene = new Scene(root, Math.min(1700, screen.getWidth()), Math.min(1050, screen.getHeight()));
-        stage.setTitle("Elevator system — integrated demo");
-        stage.setScene(scene);
-        stage.show();
-        showFloor(1);
-
-        new AnimationTimer() {
-            @Override public void handle(long now) { redraw(now); }
-        }.start();
+    /** Closing the Command Center ends the demo and closes its other windows. */
+    public void close() {
+        animation.stop();
+        auxiliaryWindows.forEach(Stage::close);
     }
 
     // ---- parts of the window ---------------------------------------------------------
 
     private Node header() {
-        Label title = new Label("");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
         Label speedLabel = new Label("Simulation speed: 1.0x");
         Slider speed = new Slider(0.5, 8, 1);
         speed.setMajorTickUnit(0.5);
@@ -152,12 +178,12 @@ public final class IntegratedDisplay {
         });
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox bar = new HBox(12, title, gap, speedLabel, speed);
+        HBox bar = new HBox(12, gap, speedLabel, speed);
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
     }
 
-    /** One car: header, Team 4's shaft following the cab, and Team 2's car panel. */
+    /** One car's existing shaft, with the current floor above it. */
     private Node carColumn(int car, CabinView view) throws IOException {
         Label header = new Label("Elevator " + car);
         header.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
@@ -181,9 +207,7 @@ public final class IntegratedDisplay {
         port.setClip(new Rectangle(COLUMN_WIDTH, SHAFT_VIEW_HEIGHT));
         port.setStyle("-fx-background-color: white; -fx-border-color: #9a9a9a;");
 
-        Node carPanel = scaled(panels.carPanel(car).getGui(), CAR_PANEL_SCALE);
-        // Integration: The door test switches are in the matching Command Center column.
-        VBox column = new VBox(6, header, port, carPanel);
+        VBox column = new VBox(6, header, port);
         column.setAlignment(Pos.TOP_CENTER);
         column.setPrefWidth(COLUMN_WIDTH);
         column.setMinWidth(COLUMN_WIDTH);
@@ -191,8 +215,8 @@ public final class IntegratedDisplay {
     }
 
     /** The hallway: one row per floor (top floor first) showing its lit calls, and the chosen floor's panel. */
-    private Node hallwayColumn() {
-        Label title = new Label("Hallway");
+    private Region hallway() {
+        Label title = new Label("Select a hallway floor");
         title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
         GridPane floors = new GridPane();
         floors.setHgap(6);
@@ -203,23 +227,19 @@ public final class IntegratedDisplay {
             pick.setPrefWidth(80);
             pick.setOnAction(e -> showFloor(floor));
             Label calls = new Label();
-            calls.setMinWidth(90);
+            calls.setMinWidth(62);
             floorButtons[f] = pick;
             floorCalls[f] = calls;
             floors.addRow(PassengerPanels.FLOORS - f, pick, calls);
         }
-        Label hint = new Label("Pick a floor to use its hall panel:");
-        VBox column = new VBox(6, title, floors, hint, hallPanelHolder);
-        column.setPrefWidth(300);
-        return column;
+        VBox picker = new VBox(6, title, floors);
+        HBox hallway = new HBox(12, picker, hallPanelHolder);
+        hallway.setAlignment(Pos.CENTER_LEFT);
+        return hallway;
     }
 
     private void showFloor(int floor) {
-        shownFloor = floor;
-        if (hallPanels[floor] == null) {
-            hallPanels[floor] = scaled(panels.floorPanel(floor).getGui(), HALL_PANEL_SCALE);
-        }
-        hallPanelHolder.getChildren().setAll(hallPanels[floor]);
+        hallPanelHolder.getChildren().setAll(panels.floorPanel(floor).getGui());
         for (int f = 1; f <= PassengerPanels.FLOORS; f++) {
             floorButtons[f].setStyle(f == floor ? "-fx-font-weight: bold; -fx-base: #b9d7ff;" : "");
         }
@@ -279,11 +299,5 @@ public final class IntegratedDisplay {
             opening.setFill(door.overweight() ? javafx.scene.paint.Color.web("#d1342a")
                     : door.blocked() ? javafx.scene.paint.Color.ORANGE : javafx.scene.paint.Color.web("#7c838a"));
         }
-    }
-
-    /** Wraps a widget so layouts see it at the given scale. */
-    private static Node scaled(Node node, double scale) {
-        node.getTransforms().add(new Scale(scale, scale, 0, 0));
-        return new Group(node);
     }
 }

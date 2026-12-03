@@ -109,8 +109,8 @@ public class CommandCenterView implements CommandCenterApi {
         // Row 0: fire controls, one box per column
         fireReset.setOnAction(ev -> fireResetPending.set(true));
         fireTest.setOnAction(ev -> fireTestPending.set(true));
-        fireReset.setTooltip(new Tooltip("Resets the fire signal. Each recalled elevator still needs its key to return to normal."));
-        fireAlarm.setTooltip(new Tooltip("Active means a fire alarm or a fire test. The system reports them together."));
+        fireReset.setTooltip(new Tooltip("Silences the alarm. After a test, cars can resume without keys."));
+        fireAlarm.setTooltip(new Tooltip("A hallway alarm still needs each car's key after reset."));
         root.addRow(0, fireReset, fireTest, box(""), fireAlarm);
 
         // Rows 1..10: one column per elevator, the same rows in every column
@@ -296,7 +296,7 @@ public class CommandCenterView implements CommandCenterApi {
     private void renderFire() {
         String status = switch (fire) {
             case NORMAL -> "Normal";
-            case TEST -> "TEST";
+            case TEST -> "Test";
             case ALARM -> "Active";
         };
         fireAlarm.setText(!fireKnown ? "Fire: Unknown" : "Fire: " + status + (fireFresh ? "" : " (stale)"));

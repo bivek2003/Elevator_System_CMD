@@ -196,12 +196,27 @@ public final class Message {
         return ofPayload(Topics.DOWN_CALL, Topics.NONE, checkFloor(floor));
     }
 
-    /**
-     * FIRE (subtopic 0): P1 = 1 for a fire alert (Hallway Floor Panel) or test fire
-     * (Command Center), 0 = reset (Command Center).
-     */
+    /** FIRE request: P1 = 1 for a hallway alarm, 0 for an operator reset. */
     public static Message fire(boolean on) {
         return ofPayload(Topics.FIRE, Topics.NONE, bit(on));
+    }
+
+    /** A Command Center test uses P2 so it can be reset without the keys. */
+    public static Message fireTest() {
+        return ofPayload(Topics.FIRE, Topics.NONE, 1, 1);
+    }
+
+    /** P3 marks the dispatcher's confirmed fire state, separate from requests. */
+    public static Message fireReport(boolean active, boolean test) {
+        return ofPayload(Topics.FIRE, Topics.NONE, bit(active), bit(active && test), 1);
+    }
+
+    public boolean isFireTest() {
+        return topic == Topics.FIRE && payload(1) == 1 && payload(2) == 1;
+    }
+
+    public boolean isFireReport() {
+        return topic == Topics.FIRE && payload(3) == 1;
     }
 
     // ---- Publisher: Elevator Panel
@@ -240,7 +255,7 @@ public final class Message {
     }
 
     // ---- Publisher: Command Center
-    // (FIRE reset / test fire uses fire(...) above.)
+    // (Fire Reset and Fire Test use the FIRE builders above.)
 
     /** ELEVATOR_COMMAND: P1 service state (0 = out of service, 1 = in service). */
     public static Message elevatorCommand(int elevator, boolean inService) {

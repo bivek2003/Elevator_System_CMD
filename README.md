@@ -12,7 +12,7 @@ Install Java 25 or newer and Maven. Open Terminal in this repo and run
 bash elevator-system/run.sh
 ```
 
-Close the window to stop the demo.
+The demo opens four windows. Close Command Center to stop the demo.
 
 ## What to try
 
@@ -20,7 +20,8 @@ Close the window to stop the demo.
 - Use Block door or Overload in the Command Center to see the car wait.
   Click the same switch again to clear it.
 - Take a car out of service, then return it to service.
-- Press Fire Test, then Fire Reset. Use each car's key to release it.
+- Press Fire Test, then Fire Reset. A test resets without keys. For a hallway
+  alarm, reset the alarm and use each car's key to release it.
 
 [More run instructions and team repos](elevator-system/README.md)
 

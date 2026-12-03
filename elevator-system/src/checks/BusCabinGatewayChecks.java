@@ -374,6 +374,29 @@ public class BusCabinGatewayChecks {
         home.send(BusCodes.FIRE, BusCodes.ALL, 1);
         home.run(5);
         check(home.firstBytes(BusCodes.DOOR_COMMAND).equals(List.of(1)), "a fire at floor 1 opens the doors straight away");
+
+        Rig test = new Rig();
+        test.center.publish(Message.fireTest());
+        test.run(5);
+        check(test.firstBytes(BusCodes.DOOR_COMMAND).equals(List.of(1)), "Fire Test still opens the doors at floor 1");
+        test.center.publish(Message.fire(false));
+        test.run(5);
+        check(test.firstBytes(BusCodes.DOOR_COMMAND).equals(List.of(0)), "Fire Reset closes the doors after a test without a key");
+        test.call(BusCodes.ELEVATOR_1, 3);
+        test.run(1500);
+        check(test.engine.isFloorAligned(3), "the car answers a call after test reset without a key");
+
+        Rig mixed = new Rig();
+        mixed.center.publish(Message.fireTest());
+        mixed.run(5);
+        mixed.firstBytes(BusCodes.DOOR_COMMAND);
+        mixed.center.publish(Message.fire(true));
+        mixed.center.publish(Message.fire(false));
+        mixed.run(5);
+        check(mixed.firstBytes(BusCodes.DOOR_COMMAND).isEmpty(), "a hallway alarm raised during a test still needs a key");
+        mixed.center.publish(Message.key(BusCodes.ELEVATOR_1, true));
+        mixed.run(5);
+        check(mixed.firstBytes(BusCodes.DOOR_COMMAND).equals(List.of(0)), "the key releases a car after the hallway alarm is reset");
     }
 
     private static void faultChecks() {

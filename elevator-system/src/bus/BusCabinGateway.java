@@ -28,6 +28,7 @@ public class BusCabinGateway {
     private final ArrayDeque<Stop> pendingFloors = new ArrayDeque<>();
     private Stop activeStop;
     private boolean fireActive;
+    private boolean fireTestActive;
     private boolean fireLocked;
     private boolean fireRecall;
     private boolean serviceRequested;
@@ -119,17 +120,21 @@ public class BusCabinGateway {
         }
     }
 
-    // Integration: Start recall on a new alarm. Each key clears its own car's fire lock.
+    // A test recalls the cars while active. Only a hallway alarm latches the key hold.
     private void readFireAndKey() {
         Optional<Message> fire = bus.get(BusCodes.FIRE, BusCodes.ALL);
         while (fire.isPresent()) {
-            int value = fire.get().payload(1);
-            if (value <= 1) {
-                if (!fireActive && value == 1) {
+            Message message = fire.get();
+            int value = message.payload(1);
+            // Integrated cars follow the dispatcher. Standalone motion checks can inject FIRE directly.
+            if ((!manageDoors || message.isFireReport()) && message.subtopic() == BusCodes.ALL && value <= 1) {
+                boolean testOnly = message.isFireTest() && (!fireActive || fireTestActive);
+                if (value == 1 && !testOnly && (!fireActive || fireTestActive)) {
                     fireLocked = true;
                     fireRecall = true;
                 }
                 fireActive = value == 1;
+                fireTestActive = testOnly;
             }
             fire = bus.get(BusCodes.FIRE, BusCodes.ALL);
         }

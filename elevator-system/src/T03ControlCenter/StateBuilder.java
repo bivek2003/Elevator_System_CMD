@@ -6,6 +6,7 @@ import java.util.ArrayList;
 // Collects bus updates and builds the next dispatcher snapshot.
 public class StateBuilder {
     private boolean Fire = false;
+    private boolean fireTest;
     // Integration: Track fire release, service requests, and cabin confirmations per car.
     private final boolean[] fireLocked = new boolean[4];
     private final boolean[] serviceRequested = new boolean[4];
@@ -23,15 +24,18 @@ public class StateBuilder {
         }
     }
 
-    // Integration: A new alarm locks all four cars. Clearing the signal leaves their keys pending.
-    public void setFire(boolean fire) {
-        if (Fire == fire) return;
-        Fire = fire;
-        if (fire) java.util.Arrays.fill(fireLocked, true);
-        dirty = true;
+    // A hallway alarm takes priority over a test and keeps the per-car key requirement.
+    public void setFire(boolean active, boolean test) {
+        boolean testOnly = active && test && (!Fire || fireTest);
+        if (active && !testOnly && (!Fire || fireTest)) {
+            java.util.Arrays.fill(fireLocked, true);
+        }
+        if (Fire != active || fireTest != testOnly) dirty = true;
+        Fire = active;
+        fireTest = testOnly;
     }
 
-    public boolean isFire() { return Fire; }
+    public Message fireReport() { return Message.fireReport(Fire, fireTest); }
 
     // Integration: A turned key clears only its own car's fire lock.
     public void setKey(int elevator, boolean key) {

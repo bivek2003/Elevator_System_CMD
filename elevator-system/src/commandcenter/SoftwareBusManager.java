@@ -25,6 +25,7 @@ public final class SoftwareBusManager implements Manager {
     private final boolean[][] fresh = new boolean[STATUS_TOPICS.length][CommandCenterApi.ELEVATORS + 1];
     private final String host;
     private final int port;
+    private final boolean fireReportsOnly;
     private final Deque<Message> outgoing = new ArrayDeque<>();
     private volatile Socket socket;
     private volatile boolean stopped;
@@ -33,9 +34,14 @@ public final class SoftwareBusManager implements Manager {
 
     /** Message layouts follow the Team 3 Software Bus Message Catalog. */
     public SoftwareBusManager(String host, int port) {
+        this(host, port, false);
+    }
+
+    public SoftwareBusManager(String host, int port, boolean fireReportsOnly) {
         if (port < 1 || port > 65535) throw new IllegalArgumentException("Invalid bus port");
         this.host = host;
         this.port = port;
+        this.fireReportsOnly = fireReportsOnly;
     }
 
     @Override public synchronized void start(CommandCenterApi api) {
@@ -74,7 +80,7 @@ public final class SoftwareBusManager implements Manager {
         try {
             if (socket == null) connect();
             if (stopped) return;
-            if (api.fireTest()) outgoing.add(Message.fire(true));
+            if (api.fireTest()) outgoing.add(Message.fireTest());
             if (api.fireReset()) outgoing.add(Message.fire(false));
             for (int id = 1; id <= CommandCenterApi.ELEVATORS; id++) {
                 if (api.takeOutOfService(id)) outgoing.add(Message.elevatorCommand(id, false));
@@ -105,9 +111,10 @@ public final class SoftwareBusManager implements Manager {
 
     private void apply(Message m) {
         if (m.topic() == Topics.FIRE) {
-            if (m.subtopic() != Topics.NONE || m.payload(1) > 1) return;
-            // The catalog has one fire value: 1 = fire alert / test fire, 0 = reset.
-            api.setFireStatus(m.flag(1) ? FireStatus.ALARM : FireStatus.NORMAL);
+            if (m.subtopic() != Topics.NONE || m.payload(1) > 1 || fireReportsOnly && !m.isFireReport()) return;
+            FireStatus status = !m.flag(1) ? FireStatus.NORMAL
+                    : m.isFireTest() ? FireStatus.TEST : FireStatus.ALARM;
+            api.setFireStatus(status);
             received(0, 0);
             return;
         }

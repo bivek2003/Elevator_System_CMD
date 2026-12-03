@@ -64,7 +64,6 @@ public final class PassengerPanels {
             panel.setAlarmHandler((name, on) -> {
                 if (applyingBusFire || !on) return;
                 publish(Message.fire(true));
-                showFire(true); // This bus connection does not receive its own message.
             });
             floorPanels[floor] = panel;
         }
@@ -173,7 +172,9 @@ public final class PassengerPanels {
             case Topics.ARRIVAL_CHIME -> {
                 if (validCar) carPanels[car].ding();
             }
-            case Topics.FIRE -> showFire(m.flag(1));
+            case Topics.FIRE -> {
+                if (m.isFireReport()) showFire(m.flag(1));
+            }
             default -> { }
         }
     }

@@ -80,6 +80,34 @@ public class SocketBusDispatcher implements BusMessageDispatcher, AutoCloseable 
      * @param socket connected client socket
      * @throws IOException if the operation cannot be completed
      */
+    private SocketBusDispatcher(Socket socket) throws IOException {
+        this.socket = socket;
+        socket.setSoTimeout(READ_TIMEOUT_MS);
+        this.in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+        this.out = socket.getOutputStream();
+        this.poller = new Thread(this::pollLoop, "bus-poller");
+        poller.setDaemon(true);
+        poller.start();
+    }
+
+    /** The ID the bus gave us, or 0 before register() has finished. */
+    public int getId() {
+        return id;
+    }
+
+    /**
+     * Reports whether the socket connection is currently active.
+     *
+     * @return whether the requested condition is true
+     */
+    public boolean isConnected() {
+        return failure == null && !closed;
+    }
+
+    /** Why the connection stopped, or null if it has not. */
+    public IOException getFailure() {
+        return failure;
+    }
 
     /**
      * Registers the device or connection with the bus.

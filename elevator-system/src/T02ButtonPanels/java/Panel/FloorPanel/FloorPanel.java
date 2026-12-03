@@ -68,7 +68,7 @@ public class FloorPanel {
         }
 
         // Integration: The hallway button raises the alarm, and Fire Reset clears it.
-        gui = new FloorPanelGUI(this::requestDirection, () -> setAlarmOn(true));
+        gui = new FloorPanelGUI(this::requestDirection, this::raiseAlarm);
         gui.render(getFloorState());
     }
 
@@ -87,6 +87,13 @@ public class FloorPanel {
     /** change the alarm status by setting it off, toggling it, or setting it on */
     public void resetAlarm() { setAlarmOn(false); }
     public void toggleAlarm() { setAlarmOn(!alarmOn); }
+
+    private void raiseAlarm() {
+        // Pressing the hallway alarm during a lit test still reports a real alarm.
+        if (!alarmOn) setAlarmOn(true);
+        else if (alarmHandler != null) alarmHandler.accept(floorNumber, true);
+    }
+
     public void setAlarmOn(boolean on) {
         if (alarmOn == on) return;
         alarmOn = on;

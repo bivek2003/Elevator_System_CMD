@@ -1,8 +1,8 @@
 # CS 460 Elevator System
 
-One JavaFX window runs the whole project locally. It shows the hallway panel,
-four elevator cars with working doors and passenger controls, and Team 5's
-Command Center. The programs exchange messages on a single Team 3 Software Bus. See the [Software Bus license](third-party/software-bus/LICENSE).
+The demo opens four JavaFX windows on the same Software Bus. The windows
+are Command Center, Elevators and Doors, Cabin Buttons, and Hallway Floor
+Panel. See the [Software Bus license](third-party/software-bus/LICENSE).
 
 ## Run on your Mac
 
@@ -12,9 +12,10 @@ Use Maven and JDK 25 or newer. From the repository root, run:
 bash elevator-system/run.sh
 ```
 
-The launcher compiles the project and opens the window. The first build may
-download JavaFX through Maven. Close the window or press Control+C to stop
-the local bus. If port 6000 is already in use, run `bash elevator-system/run.sh --local-port=16004`.
+The launcher compiles the project and opens the windows. Use the **Windows**
+menu in Command Center to reopen a window. Close Command Center or press
+Control+C to stop the demo. If port 6000 is already in use, run
+`bash elevator-system/run.sh --local-port=16004`.
 
 ## Try it
 
@@ -28,9 +29,9 @@ the local bus. If port 6000 is already in use, run `bash elevator-system/run.sh 
 4. Press **Take out of service**. The car returns to floor 1, opens its doors,
    and reports out of service. Press **Return to service** to restore it.
 5. Press **Fire Test**. The hall alarm lights and sounds, and all cars recall
-   to floor 1 and open their doors. Press **Fire Reset** to silence the alarm,
-   then click the key icon in each passenger panel to release that car. A key
-   keeps any out-of-service car parked.
+   to floor 1 and open their doors. **Fire Reset** silences the alarm and
+   releases cars after a test. After a hallway alarm, use each car's key after
+   **Fire Reset** to release it. Out-of-service cars stay parked.
 
 Use the speed slider to shorten travel time during a demo.
 
